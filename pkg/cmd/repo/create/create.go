@@ -723,9 +723,9 @@ func cloneWithRetry(opts *CreateOptions, remoteURL, branch string) error {
 func sourceInit(gitClient *git.Client, io *iostreams.IOStreams, remoteURL, baseRemote string) error {
 	cs := io.ColorScheme()
 	if _, err := gitClient.AddRemote(context.Background(), baseRemote, remoteURL, []string{}); err != nil {
-		if errors.Is(err, git.ErrRemoteAddDisabled) {
+		if errors.Is(err, git.ErrRemoteDisabled) {
 			if io.IsStdoutTTY() {
-				fmt.Fprintf(io.Out, "%s Skipping adding remote; git remote add is disabled in this build.\n", cs.WarningIcon())
+				fmt.Fprintf(io.Out, "%s Skipping adding remote; git remote is disabled in this build.\n", cs.WarningIcon())
 			}
 			return nil
 		}
@@ -806,7 +806,7 @@ func localInit(gitClient *git.Client, remoteURL, path string) error {
 	gc.RepoDir = path
 
 	if _, err := gc.AddRemote(ctx, "origin", remoteURL, []string{}); err != nil {
-		if errors.Is(err, git.ErrRemoteAddDisabled) {
+		if errors.Is(err, git.ErrRemoteDisabled) {
 			return nil
 		}
 		return err

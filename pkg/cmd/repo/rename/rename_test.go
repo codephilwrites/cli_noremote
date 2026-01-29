@@ -118,7 +118,7 @@ func TestRenameRun(t *testing.T) {
 	}{
 		{
 			name:    "none argument",
-			wantOut: "✓ Renamed repository OWNER/NEW_REPO\n✓ Updated the \"origin\" remote\n",
+			wantOut: "✓ Renamed repository OWNER/NEW_REPO\n",
 			promptStubs: func(pm *prompter.MockPrompter) {
 				pm.RegisterInput("Rename OWNER/REPO to:", func(_, _ string) (string, error) {
 					return "NEW_REPO", nil
@@ -128,9 +128,6 @@ func TestRenameRun(t *testing.T) {
 				reg.Register(
 					httpmock.REST("PATCH", "repos/OWNER/REPO"),
 					httpmock.StatusStringResponse(200, `{"name":"NEW_REPO","owner":{"login":"OWNER"}}`))
-			},
-			execStubs: func(cs *run.CommandStubber) {
-				cs.Register(`git remote set-url origin https://github.com/OWNER/NEW_REPO.git`, 0, "")
 			},
 			tty: true,
 		},
@@ -157,14 +154,11 @@ func TestRenameRun(t *testing.T) {
 			opts: RenameOptions{
 				newRepoSelector: "NEW_REPO",
 			},
-			wantOut: "✓ Renamed repository OWNER/NEW_REPO\n✓ Updated the \"origin\" remote\n",
+			wantOut: "✓ Renamed repository OWNER/NEW_REPO\n",
 			httpStubs: func(reg *httpmock.Registry) {
 				reg.Register(
 					httpmock.REST("PATCH", "repos/OWNER/REPO"),
 					httpmock.StatusStringResponse(200, `{"name":"NEW_REPO","owner":{"login":"OWNER"}}`))
-			},
-			execStubs: func(cs *run.CommandStubber) {
-				cs.Register(`git remote set-url origin https://github.com/OWNER/NEW_REPO.git`, 0, "")
 			},
 			tty: true,
 		},
@@ -178,9 +172,6 @@ func TestRenameRun(t *testing.T) {
 					httpmock.REST("PATCH", "repos/OWNER/REPO"),
 					httpmock.StatusStringResponse(200, `{"name":"NEW_REPO","owner":{"login":"OWNER"}}`))
 			},
-			execStubs: func(cs *run.CommandStubber) {
-				cs.Register(`git remote set-url origin https://github.com/OWNER/NEW_REPO.git`, 0, "")
-			},
 		},
 		{
 			name: "confirmation with yes",
@@ -189,7 +180,7 @@ func TestRenameRun(t *testing.T) {
 				newRepoSelector: "NEW_REPO",
 				DoConfirm:       true,
 			},
-			wantOut: "✓ Renamed repository OWNER/NEW_REPO\n✓ Updated the \"origin\" remote\n",
+			wantOut: "✓ Renamed repository OWNER/NEW_REPO\n",
 			promptStubs: func(pm *prompter.MockPrompter) {
 				pm.RegisterConfirm("Rename OWNER/REPO to NEW_REPO?", func(_ string, _ bool) (bool, error) {
 					return true, nil
@@ -199,9 +190,6 @@ func TestRenameRun(t *testing.T) {
 				reg.Register(
 					httpmock.REST("PATCH", "repos/OWNER/REPO"),
 					httpmock.StatusStringResponse(200, `{"name":"NEW_REPO","owner":{"login":"OWNER"}}`))
-			},
-			execStubs: func(cs *run.CommandStubber) {
-				cs.Register(`git remote set-url origin https://github.com/OWNER/NEW_REPO.git`, 0, "")
 			},
 		},
 

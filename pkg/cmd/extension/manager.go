@@ -552,6 +552,9 @@ func (m *Manager) upgradeGitExtension(ext *Extension, force bool) error {
 	if force {
 		err := scopedClient.Fetch("origin", "HEAD")
 		if err != nil {
+			if errors.Is(err, git.ErrFetchDisabled) {
+				return fmt.Errorf("git fetch is disabled in this build")
+			}
 			return err
 		}
 
@@ -559,7 +562,13 @@ func (m *Manager) upgradeGitExtension(ext *Extension, force bool) error {
 		return err
 	}
 
-	return scopedClient.Pull("", "")
+	if err := scopedClient.Pull("", ""); err != nil {
+		if errors.Is(err, git.ErrPullDisabled) {
+			return fmt.Errorf("git pull is disabled in this build")
+		}
+		return err
+	}
+	return nil
 }
 
 func (m *Manager) upgradeBinExtension(ext *Extension) error {

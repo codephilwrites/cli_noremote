@@ -508,7 +508,7 @@ func Test_createRun(t *testing.T) {
 				cs.Register(`git -C . rev-parse --git-dir`, 0, ".")
 				cs.Register(`git -C . rev-parse HEAD`, 0, "commithash")
 			},
-			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n! Skipping adding remote; git remote add is disabled in this build.\n! Skipping mirror push; git push is disabled in this build.\n",
+			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n! Skipping adding remote; git remote is disabled in this build.\n! Skipping mirror push; git push is disabled in this build.\n",
 		},
 		{
 			name: "interactive with existing repository public add remote and push",
@@ -574,7 +574,7 @@ func Test_createRun(t *testing.T) {
 				cs.Register(`git -C . rev-parse --git-dir`, 0, ".git")
 				cs.Register(`git -C . rev-parse HEAD`, 0, "commithash")
 			},
-			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n! Skipping adding remote; git remote add is disabled in this build.\n! Skipping push; git push is disabled in this build.\n",
+			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n! Skipping adding remote; git remote is disabled in this build.\n! Skipping push; git push is disabled in this build.\n",
 		},
 		{
 			name: "interactive create from a template repository",

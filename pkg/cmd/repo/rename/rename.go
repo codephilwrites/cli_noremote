@@ -190,6 +190,9 @@ func updateRemote(repo ghrepo.Interface, renamed ghrepo.Interface, opts *RenameO
 
 	remoteURL := ghrepo.FormatRemoteURL(renamed, protocol)
 	err = opts.GitClient.UpdateRemoteURL(context.Background(), remote.Name, remoteURL)
+	if errors.Is(err, git.ErrRemoteDisabled) {
+		return remote, fmt.Errorf("git remote is disabled in this build")
+	}
 
 	return remote, err
 }

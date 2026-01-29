@@ -219,42 +219,11 @@ func TestParseRemotes(t *testing.T) {
 }
 
 func TestClientUpdateRemoteURL(t *testing.T) {
-	tests := []struct {
-		name          string
-		cmdExitStatus int
-		cmdStdout     string
-		cmdStderr     string
-		wantCmdArgs   string
-		wantErrorMsg  string
-	}{
-		{
-			name:        "update remote url",
-			wantCmdArgs: `path/to/git remote set-url test https://test.com`,
-		},
-		{
-			name:          "git error",
-			cmdExitStatus: 1,
-			cmdStderr:     "git error message",
-			wantCmdArgs:   `path/to/git remote set-url test https://test.com`,
-			wantErrorMsg:  "failed to run git: git error message",
-		},
+	client := Client{
+		GitPath: "path/to/git",
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmd, cmdCtx := createCommandContext(t, tt.cmdExitStatus, tt.cmdStdout, tt.cmdStderr)
-			client := Client{
-				GitPath:        "path/to/git",
-				commandContext: cmdCtx,
-			}
-			err := client.UpdateRemoteURL(context.Background(), "test", "https://test.com")
-			assert.Equal(t, tt.wantCmdArgs, strings.Join(cmd.Args[3:], " "))
-			if tt.wantErrorMsg == "" {
-				assert.NoError(t, err)
-			} else {
-				assert.EqualError(t, err, tt.wantErrorMsg)
-			}
-		})
-	}
+	err := client.UpdateRemoteURL(context.Background(), "test", "https://test.com")
+	assert.ErrorIs(t, err, ErrRemoteDisabled)
 }
 
 func TestClientSetRemoteResolution(t *testing.T) {
@@ -1586,148 +1555,27 @@ func TestClientUnsetRemoteResolution(t *testing.T) {
 }
 
 func TestClientSetRemoteBranches(t *testing.T) {
-	tests := []struct {
-		name          string
-		cmdExitStatus int
-		cmdStdout     string
-		cmdStderr     string
-		wantCmdArgs   string
-		wantErrorMsg  string
-	}{
-		{
-			name:        "set remote branches",
-			wantCmdArgs: `path/to/git remote set-branches origin trunk`,
-		},
-		{
-			name:          "git error",
-			cmdExitStatus: 1,
-			cmdStderr:     "git error message",
-			wantCmdArgs:   `path/to/git remote set-branches origin trunk`,
-			wantErrorMsg:  "failed to run git: git error message",
-		},
+	client := Client{
+		GitPath: "path/to/git",
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmd, cmdCtx := createCommandContext(t, tt.cmdExitStatus, tt.cmdStdout, tt.cmdStderr)
-			client := Client{
-				GitPath:        "path/to/git",
-				commandContext: cmdCtx,
-			}
-			err := client.SetRemoteBranches(context.Background(), "origin", "trunk")
-			assert.Equal(t, tt.wantCmdArgs, strings.Join(cmd.Args[3:], " "))
-			if tt.wantErrorMsg == "" {
-				assert.NoError(t, err)
-			} else {
-				assert.EqualError(t, err, tt.wantErrorMsg)
-			}
-		})
-	}
+	err := client.SetRemoteBranches(context.Background(), "origin", "trunk")
+	assert.ErrorIs(t, err, ErrRemoteDisabled)
 }
 
 func TestClientFetch(t *testing.T) {
-	tests := []struct {
-		name         string
-		mods         []CommandModifier
-		commands     mockedCommands
-		wantErrorMsg string
-	}{
-		{
-			name: "fetch",
-			commands: map[args]commandResult{
-				`path/to/git -c credential.helper= -c credential.helper=!"gh" auth git-credential fetch origin trunk`: {
-					ExitStatus: 0,
-				},
-			},
-		},
-		{
-			name: "accepts command modifiers",
-			mods: []CommandModifier{WithRepoDir("/path/to/repo")},
-			commands: map[args]commandResult{
-				`path/to/git -C /path/to/repo -c credential.helper= -c credential.helper=!"gh" auth git-credential fetch origin trunk`: {
-					ExitStatus: 0,
-				},
-			},
-		},
-		{
-			name: "git error on fetch",
-			commands: map[args]commandResult{
-				`path/to/git -c credential.helper= -c credential.helper=!"gh" auth git-credential fetch origin trunk`: {
-					ExitStatus: 1,
-					Stderr:     "fetch error message",
-				},
-			},
-			wantErrorMsg: "failed to run git: fetch error message",
-		},
+	client := Client{
+		GitPath: "path/to/git",
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmdCtx := createMockedCommandContext(t, tt.commands)
-			client := Client{
-				GitPath:        "path/to/git",
-				commandContext: cmdCtx,
-			}
-			err := client.Fetch(context.Background(), "origin", "trunk", tt.mods...)
-			if tt.wantErrorMsg == "" {
-				require.NoError(t, err)
-			} else {
-				require.EqualError(t, err, tt.wantErrorMsg)
-			}
-		})
-	}
+	err := client.Fetch(context.Background(), "origin", "trunk")
+	require.ErrorIs(t, err, ErrFetchDisabled)
 }
 
 func TestClientPull(t *testing.T) {
-	tests := []struct {
-		name         string
-		mods         []CommandModifier
-		commands     mockedCommands
-		wantErrorMsg string
-	}{
-		{
-			name: "pull",
-			commands: map[args]commandResult{
-				`path/to/git -c credential.helper= -c credential.helper=!"gh" auth git-credential pull --ff-only origin trunk`: {
-					ExitStatus: 0,
-				},
-			},
-		},
-		{
-			name: "accepts command modifiers",
-			mods: []CommandModifier{WithRepoDir("/path/to/repo")},
-			commands: map[args]commandResult{
-				`path/to/git -C /path/to/repo -c credential.helper= -c credential.helper=!"gh" auth git-credential pull --ff-only origin trunk`: {
-					ExitStatus: 0,
-				},
-			},
-		},
-		{
-			name: "git error on pull",
-			commands: map[args]commandResult{
-				`path/to/git -c credential.helper= -c credential.helper=!"gh" auth git-credential pull --ff-only origin trunk`: {
-					ExitStatus: 1,
-					Stderr:     "pull error message",
-				},
-			},
-			wantErrorMsg: "failed to run git: pull error message",
-		},
+	client := Client{
+		GitPath: "path/to/git",
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmdCtx := createMockedCommandContext(t, tt.commands)
-			client := Client{
-				GitPath:        "path/to/git",
-				commandContext: cmdCtx,
-			}
-			err := client.Pull(context.Background(), "origin", "trunk", tt.mods...)
-			if tt.wantErrorMsg == "" {
-				require.NoError(t, err)
-			} else {
-				require.EqualError(t, err, tt.wantErrorMsg)
-			}
-		})
-	}
+	err := client.Pull(context.Background(), "origin", "trunk")
+	require.ErrorIs(t, err, ErrPullDisabled)
 }
 
 func TestClientPush(t *testing.T) {
@@ -1861,7 +1709,7 @@ func TestClientAddRemote(t *testing.T) {
 		RepoDir: "DIRECTORY",
 	}
 	_, err := client.AddRemote(context.Background(), "test", "URL", []string{"trunk"})
-	assert.ErrorIs(t, err, ErrRemoteAddDisabled)
+	assert.ErrorIs(t, err, ErrRemoteDisabled)
 }
 
 func initRepo(t *testing.T, dir string) {

@@ -141,6 +141,10 @@ func syncLocalRepo(opts *SyncOptions) error {
 
 	// Git fetch might require input from user, so do it before starting progress indicator.
 	if err := opts.Git.Fetch(remote, fmt.Sprintf("refs/heads/%s", opts.Branch)); err != nil {
+		if errors.Is(err, gitpkg.ErrFetchDisabled) {
+			fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support git fetch")
+			return cmdutil.SilentError
+		}
 		return err
 	}
 

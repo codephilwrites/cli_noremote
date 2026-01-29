@@ -200,19 +200,29 @@ func cloneRun(opts *CloneOptions) error {
 		gc.RepoDir = cloneDir
 
 		if _, err := gc.AddRemote(ctx, upstreamName, upstreamURL, []string{canonicalRepo.Parent.DefaultBranchRef.Name}); err != nil {
-			if errors.Is(err, git.ErrRemoteAddDisabled) {
+			if errors.Is(err, git.ErrRemoteDisabled) {
 				cs := opts.IO.ColorScheme()
-				fmt.Fprintf(opts.IO.ErrOut, "%s Skipping adding upstream remote; git remote add is disabled in this build.\n", cs.WarningIcon())
+				fmt.Fprintf(opts.IO.ErrOut, "%s Skipping adding upstream remote; git remote is disabled in this build.\n", cs.WarningIcon())
 				return nil
 			}
 			return err
 		}
 
 		if err := gc.Fetch(ctx, upstreamName, ""); err != nil {
+			if errors.Is(err, git.ErrFetchDisabled) {
+				cs := opts.IO.ColorScheme()
+				fmt.Fprintf(opts.IO.ErrOut, "%s Skipping fetch; git fetch is disabled in this build.\n", cs.WarningIcon())
+				return nil
+			}
 			return err
 		}
 
 		if err := gc.SetRemoteBranches(ctx, upstreamName, `*`); err != nil {
+			if errors.Is(err, git.ErrRemoteDisabled) {
+				cs := opts.IO.ColorScheme()
+				fmt.Fprintf(opts.IO.ErrOut, "%s Skipping setting remote branches; git remote is disabled in this build.\n", cs.WarningIcon())
+				return nil
+			}
 			return err
 		}
 
