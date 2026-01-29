@@ -25,6 +25,14 @@ const MergeBaseConfig = "gh-merge-base"
 
 var remoteRE = regexp.MustCompile(`(.+)\s+(.+)\s+\((push|fetch)\)`)
 
+var (
+	ErrRemoteDisabled    = errors.New("git remote is disabled in this build")
+	ErrFetchDisabled     = errors.New("git fetch is disabled in this build")
+	ErrPullDisabled      = errors.New("git pull is disabled in this build")
+	ErrPushDisabled      = errors.New("git push is disabled in this build")
+	ErrSubmoduleDisabled = errors.New("git submodule is disabled in this build")
+)
+
 // This regexp exists to match lines of the following form:
 // 6a6872b918c601a0e730710ad8473938a7516d30\u0000title 1\u0000Body 1\u0000\n
 // 7a6872b918c601a0e730710ad8473938a7516d31\u0000title 2\u0000Body 2\u0000
@@ -78,6 +86,21 @@ func (c *Client) Command(ctx context.Context, args ...string) (*Command, error) 
 	if c.RepoDir != "" {
 		args = append([]string{"-C", c.RepoDir}, args...)
 	}
+	switch gitSubcommand(args) {
+	case "fetch":
+		return nil, ErrFetchDisabled
+	case "pull":
+		return nil, ErrPullDisabled
+	case "push":
+		return nil, ErrPushDisabled
+	case "submodule":
+		return nil, ErrSubmoduleDisabled
+	case "remote":
+		switch gitRemoteSubcommand(args) {
+		case "add", "rename", "set-url", "set-branches", "remove", "rm":
+			return nil, ErrRemoteDisabled
+		}
+	}
 	commandContext := exec.CommandContext
 	if c.commandContext != nil {
 		commandContext = c.commandContext
@@ -96,6 +119,43 @@ func (c *Client) Command(ctx context.Context, args ...string) (*Command, error) 
 	cmd.Stdin = c.Stdin
 	cmd.Stdout = c.Stdout
 	return &Command{cmd}, nil
+}
+
+func gitSubcommand(args []string) string {
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "-C", "-c":
+			i++
+			continue
+		}
+		if strings.HasPrefix(args[i], "-") {
+			continue
+		}
+		return args[i]
+	}
+	return ""
+}
+
+func gitRemoteSubcommand(args []string) string {
+	foundRemote := false
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "-C", "-c":
+			i++
+			continue
+		}
+		if strings.HasPrefix(args[i], "-") {
+			continue
+		}
+		if !foundRemote {
+			if args[i] == "remote" {
+				foundRemote = true
+			}
+			continue
+		}
+		return args[i]
+	}
+	return ""
 }
 
 // CredentialPattern is used to inform AuthenticatedCommand which patterns Git should match
@@ -740,80 +800,21 @@ func (c *Client) SetRemoteBranches(ctx context.Context, remote string, refspec s
 }
 
 func (c *Client) AddRemote(ctx context.Context, name, urlStr string, trackingBranches []string) (*Remote, error) {
-	args := []string{"remote", "add"}
-	for _, branch := range trackingBranches {
-		args = append(args, "-t", branch)
-	}
-	args = append(args, name, urlStr)
-	cmd, err := c.Command(ctx, args...)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := cmd.Output(); err != nil {
-		return nil, err
-	}
-	var urlParsed *url.URL
-	if strings.HasPrefix(urlStr, "https") {
-		urlParsed, err = url.Parse(urlStr)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		urlParsed, err = ParseURL(urlStr)
-		if err != nil {
-			return nil, err
-		}
-	}
-	remote := &Remote{
-		Name:     name,
-		FetchURL: urlParsed,
-		PushURL:  urlParsed,
-	}
-	return remote, nil
+	return nil, ErrRemoteDisabled
 }
 
 // Below are commands that make network calls and need authentication credentials supplied from gh.
 
 func (c *Client) Fetch(ctx context.Context, remote string, refspec string, mods ...CommandModifier) error {
-	args := []string{"fetch", remote}
-	if refspec != "" {
-		args = append(args, refspec)
-	}
-	cmd, err := c.AuthenticatedCommand(ctx, AllMatchingCredentialsPattern, args...)
-	if err != nil {
-		return err
-	}
-	for _, mod := range mods {
-		mod(cmd)
-	}
-	return cmd.Run()
+	return ErrFetchDisabled
 }
 
 func (c *Client) Pull(ctx context.Context, remote, branch string, mods ...CommandModifier) error {
-	args := []string{"pull", "--ff-only"}
-	if remote != "" && branch != "" {
-		args = append(args, remote, branch)
-	}
-	cmd, err := c.AuthenticatedCommand(ctx, AllMatchingCredentialsPattern, args...)
-	if err != nil {
-		return err
-	}
-	for _, mod := range mods {
-		mod(cmd)
-	}
-	return cmd.Run()
+	return ErrPullDisabled
 }
 
 func (c *Client) Push(ctx context.Context, remote string, ref string, mods ...CommandModifier) error {
-	args := []string{"push", "--set-upstream", remote, ref}
-	cmd, err := c.AuthenticatedCommand(ctx, AllMatchingCredentialsPattern, args...)
-	if err != nil {
-		return err
-	}
-	for _, mod := range mods {
-		mod(cmd)
-	}
-	return cmd.Run()
+	return ErrPushDisabled
 }
 
 func (c *Client) Clone(ctx context.Context, cloneURL string, args []string, mods ...CommandModifier) (string, error) {

@@ -679,27 +679,14 @@ func createFromLocal(opts *CreateOptions) error {
 	}
 
 	if opts.Push && repoType == working {
-		err := opts.GitClient.Push(context.Background(), baseRemote, "HEAD")
-		if err != nil {
-			return err
-		}
-
 		if isTTY {
-			fmt.Fprintf(stdout, "%s Pushed commits to %s\n", cs.SuccessIcon(), remoteURL)
+			fmt.Fprintf(stdout, "%s Skipping push; git push is disabled in this build.\n", cs.WarningIcon())
 		}
 	}
 
 	if opts.Push && repoType == bare {
-		cmd, err := opts.GitClient.AuthenticatedCommand(context.Background(), git.AllMatchingCredentialsPattern, "push", baseRemote, "--mirror")
-		if err != nil {
-			return err
-		}
-		if err = cmd.Run(); err != nil {
-			return err
-		}
-
 		if isTTY {
-			fmt.Fprintf(stdout, "%s Mirrored all refs to %s\n", cs.SuccessIcon(), remoteURL)
+			fmt.Fprintf(stdout, "%s Skipping mirror push; git push is disabled in this build.\n", cs.WarningIcon())
 		}
 	}
 
@@ -735,12 +722,13 @@ func cloneWithRetry(opts *CreateOptions, remoteURL, branch string) error {
 
 func sourceInit(gitClient *git.Client, io *iostreams.IOStreams, remoteURL, baseRemote string) error {
 	cs := io.ColorScheme()
-	remoteAdd, err := gitClient.Command(context.Background(), "remote", "add", baseRemote, remoteURL)
-	if err != nil {
-		return err
-	}
-	_, err = remoteAdd.Output()
-	if err != nil {
+	if _, err := gitClient.AddRemote(context.Background(), baseRemote, remoteURL, []string{}); err != nil {
+		if errors.Is(err, git.ErrRemoteDisabled) {
+			if io.IsStdoutTTY() {
+				fmt.Fprintf(io.Out, "%s Skipping adding remote; git remote is disabled in this build.\n", cs.WarningIcon())
+			}
+			return nil
+		}
 		return fmt.Errorf("%s Unable to add remote %q", cs.FailureIcon(), baseRemote)
 	}
 	if io.IsStdoutTTY() {
@@ -817,12 +805,10 @@ func localInit(gitClient *git.Client, remoteURL, path string) error {
 	gc := gitClient.Copy()
 	gc.RepoDir = path
 
-	gitRemoteAdd, err := gc.Command(ctx, "remote", "add", "origin", remoteURL)
-	if err != nil {
-		return err
-	}
-	_, err = gitRemoteAdd.Output()
-	if err != nil {
+	if _, err := gc.AddRemote(ctx, "origin", remoteURL, []string{}); err != nil {
+		if errors.Is(err, git.ErrRemoteDisabled) {
+			return nil
+		}
 		return err
 	}
 

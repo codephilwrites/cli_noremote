@@ -2,6 +2,7 @@ package develop
 
 import (
 	ctx "context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -269,6 +270,13 @@ func checkoutBranch(opts *DevelopOptions, branchRepo ghrepo.Interface, checkoutB
 	gc := opts.GitClient
 
 	if err := gc.Fetch(ctx.Background(), baseRemote.Name, fmt.Sprintf("+refs/heads/%[1]s:refs/remotes/%[2]s/%[1]s", checkoutBranch, baseRemote.Name)); err != nil {
+		if errors.Is(err, git.ErrFetchDisabled) {
+			if opts.Checkout {
+				fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support git fetch")
+				return cmdutil.SilentError
+			}
+			return nil
+		}
 		return err
 	}
 
@@ -282,6 +290,10 @@ func checkoutBranch(opts *DevelopOptions, branchRepo ghrepo.Interface, checkoutB
 		}
 
 		if err := gc.Pull(ctx.Background(), baseRemote.Name, checkoutBranch); err != nil {
+			if errors.Is(err, git.ErrPullDisabled) {
+				fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support git pull")
+				return cmdutil.SilentError
+			}
 			_, _ = fmt.Fprintf(opts.IO.ErrOut, "%s warning: not possible to fast-forward to: %q\n", opts.IO.ColorScheme().WarningIcon(), checkoutBranch)
 		}
 	} else {

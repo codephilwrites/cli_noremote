@@ -507,10 +507,8 @@ func Test_createRun(t *testing.T) {
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git -C . rev-parse --git-dir`, 0, ".")
 				cs.Register(`git -C . rev-parse HEAD`, 0, "commithash")
-				cs.Register(`git -C . remote add origin https://github.com/OWNER/REPO`, 0, "")
-				cs.Register(`git -C . push origin --mirror`, 0, "")
 			},
-			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n✓ Added remote https://github.com/OWNER/REPO.git\n✓ Mirrored all refs to https://github.com/OWNER/REPO.git\n",
+			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n! Skipping adding remote; git remote is disabled in this build.\n! Skipping mirror push; git push is disabled in this build.\n",
 		},
 		{
 			name: "interactive with existing repository public add remote and push",
@@ -575,10 +573,8 @@ func Test_createRun(t *testing.T) {
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git -C . rev-parse --git-dir`, 0, ".git")
 				cs.Register(`git -C . rev-parse HEAD`, 0, "commithash")
-				cs.Register(`git -C . remote add origin https://github.com/OWNER/REPO`, 0, "")
-				cs.Register(`git -C . push --set-upstream origin HEAD`, 0, "")
 			},
-			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n✓ Added remote https://github.com/OWNER/REPO.git\n✓ Pushed commits to https://github.com/OWNER/REPO.git\n",
+			wantStdout: "✓ Created repository OWNER/REPO on github.com\n  https://github.com/OWNER/REPO\n! Skipping adding remote; git remote is disabled in this build.\n! Skipping push; git push is disabled in this build.\n",
 		},
 		{
 			name: "interactive create from a template repository",
@@ -761,7 +757,6 @@ func Test_createRun(t *testing.T) {
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git -C . rev-parse --git-dir`, 0, ".git")
 				cs.Register(`git -C . rev-parse HEAD`, 0, "commithash")
-				cs.Register(`git -C . remote add origin https://github.com/OWNER/REPO`, 0, "")
 			},
 			wantStdout: "https://github.com/OWNER/REPO\n",
 		},
@@ -795,8 +790,6 @@ func Test_createRun(t *testing.T) {
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git -C . rev-parse --git-dir`, 0, ".")
 				cs.Register(`git -C . rev-parse HEAD`, 0, "commithash")
-				cs.Register(`git -C . remote add origin https://github.com/OWNER/REPO`, 0, "")
-				cs.Register(`git -C . push origin --mirror`, 0, "")
 			},
 			wantStdout: "https://github.com/OWNER/REPO\n",
 		},
@@ -858,7 +851,6 @@ func Test_createRun(t *testing.T) {
 			},
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git init REPO`, 0, "")
-				cs.Register(`git -C REPO remote add origin https://github.com/OWNER/REPO`, 0, "")
 			},
 			wantStdout: "https://github.com/OWNER/REPO\n",
 		},

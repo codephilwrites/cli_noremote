@@ -2,6 +2,7 @@ package checkout
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -106,6 +107,10 @@ func checkoutRun(opts *CheckoutOptions) error {
 	if err != nil {
 		return err
 	}
+	if err := opts.GitClient.Fetch(context.Background(), "", ""); errors.Is(err, git.ErrFetchDisabled) {
+		fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support git fetch")
+		return cmdutil.SilentError
+	}
 
 	cfg, err := opts.Config()
 	if err != nil {
@@ -161,6 +166,18 @@ func checkoutRun(opts *CheckoutOptions) error {
 	// ever point to one host, and we know baseRepo must be populated.
 	err = executeCmds(opts.GitClient, git.CredentialPatternFromHost(baseRepo.RepoHost()), cmdQueue)
 	if err != nil {
+		if errors.Is(err, git.ErrFetchDisabled) {
+			fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support git fetch")
+			return cmdutil.SilentError
+		}
+		if errors.Is(err, git.ErrSubmoduleDisabled) {
+			fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support git submodule operations")
+			return cmdutil.SilentError
+		}
+		if errors.Is(err, git.ErrRemoteDisabled) {
+			fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support git remote operations")
+			return cmdutil.SilentError
+		}
 		return err
 	}
 

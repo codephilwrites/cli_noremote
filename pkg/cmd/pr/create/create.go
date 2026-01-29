@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/MakeNowJust/heredoc"
-	"github.com/cenkalti/backoff/v4"
 	"github.com/cli/cli/v2/api"
 	ghContext "github.com/cli/cli/v2/context"
 	"github.com/cli/cli/v2/git"
@@ -911,78 +910,9 @@ func NewCreateContext(opts *CreateOptions) (*CreateContext, error) {
 		}
 	}
 
-	// If we haven't got a repo by now, and we can't prompt then it's game over.
-	if !opts.IO.CanPrompt() {
-		fmt.Fprintln(opts.IO.ErrOut, "aborted: you must first push the current branch to a remote, or use the --head flag")
-		return nil, cmdutil.SilentError
-	}
-
-	// Otherwise, hooray, prompting!
-
-	// First, we're going to look at our remotes and decide whether there are any repos we can push to.
-	pushableRepos, err := resolvedRemotes.HeadRepos()
-	if err != nil {
-		return nil, err
-	}
-
-	// If we couldn't find any pushable repos, then find forks of the base repo.
-	if len(pushableRepos) == 0 {
-		pushableRepos, err = api.RepoFindForks(client, baseRepo, 3)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	currentLogin, err := api.CurrentLoginName(client, baseRepo.RepoHost())
-	if err != nil {
-		return nil, err
-	}
-
-	hasOwnFork := false
-	var pushOptions []string
-	for _, r := range pushableRepos {
-		pushOptions = append(pushOptions, ghrepo.FullName(r))
-		if r.RepoOwner() == currentLogin {
-			hasOwnFork = true
-		}
-	}
-
-	if !hasOwnFork {
-		pushOptions = append(pushOptions, fmt.Sprintf("Create a fork of %s", ghrepo.FullName(baseRepo)))
-	}
-	pushOptions = append(pushOptions, "Skip pushing the branch")
-	pushOptions = append(pushOptions, "Cancel")
-
-	selectedOption, err := opts.Prompter.Select(fmt.Sprintf("Where should we push the '%s' branch?", currentBranch), "", pushOptions)
-	if err != nil {
-		return nil, err
-	}
-
-	if selectedOption < len(pushableRepos) {
-		// A repository has been selected to push to.
-		return newCreateContext(pushableRefs{
-			headRepo:       pushableRepos[selectedOption],
-			headBranchName: currentBranch,
-			baseRefs:       baseRefs,
-		}), nil
-	} else if pushOptions[selectedOption] == "Skip pushing the branch" {
-		// We're going to skip pushing the branch altogether, meaning, use whatever SHA is already pushed.
-		// It's not exactly clear what repo the user expects to use here for the HEAD, and maybe we should
-		// make that clear in the UX somehow, but in the old implementation as far as I can tell, this
-		// always meant "use the base repo".
-		return newCreateContext(skipPushRefs{
-			qualifiedHeadRef: shared.NewQualifiedHeadRefWithoutOwner(currentBranch),
-			baseRefs:         baseRefs,
-		}), nil
-	} else if pushOptions[selectedOption] == "Cancel" {
-		return nil, cmdutil.CancelError
-	} else {
-		// A fork should be created.
-		return newCreateContext(forkableRefs{
-			qualifiedHeadRef: shared.NewQualifiedHeadRef(currentLogin, currentBranch),
-			baseRefs:         baseRefs,
-		}), nil
-	}
+	// If we haven't got a repo by now, we can't push or add remotes in this build.
+	fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support pushing or adding git remotes; push the current branch with git and use --head to specify the remote branch")
+	return nil, cmdutil.SilentError
 }
 
 func getRemotes(opts *CreateOptions) (ghContext.Remotes, error) {
@@ -1125,123 +1055,19 @@ func previewPR(opts CreateOptions, openURL string) error {
 
 func handlePush(opts CreateOptions, ctx CreateContext) error {
 	refs := ctx.PRRefs
-	forkableRefs, requiresFork := refs.(forkableRefs)
+	_, requiresFork := refs.(forkableRefs)
 	if requiresFork {
-		opts.IO.StartProgressIndicator()
-		forkedRepo, err := api.ForkRepo(ctx.Client, forkableRefs.BaseRepo(), "", "", false)
-		opts.IO.StopProgressIndicator()
-		if err != nil {
-			return fmt.Errorf("error forking repo: %w", err)
-		}
-
-		refs = pushableRefs{
-			headRepo:       forkedRepo,
-			headBranchName: forkableRefs.qualifiedHeadRef.BranchName(),
-			baseRefs: baseRefs{
-				baseRepo:       forkableRefs.baseRepo,
-				baseBranchName: forkableRefs.baseBranchName,
-			},
-		}
+		fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support pushing or adding git remotes; push the current branch with git and use --head to specify the remote branch")
+		return cmdutil.SilentError
 	}
 
 	// We may have upcast to pushableRefs on fork, or we may have been passed an instance
 	// already. But if we haven't, then there's nothing more to do.
-	pushableRefs, ok := refs.(pushableRefs)
-	if !ok {
+	if _, ok := refs.(pushableRefs); !ok {
 		return nil
 	}
-
-	// There are two cases when an existing remote for the head repo will be
-	// missing (and an error will be returned):
-	// 1. the head repo was just created by auto-forking;
-	// 2. an existing fork was discovered by querying the API.
-	// In either case, we want to add the head repo as a new git remote so we
-	// can push to it. We will try to add the head repo as the "origin" remote
-	// and fallback to the "fork" remote if it is unavailable. Also, if the
-	// base repo is the "origin" remote we will rename it "upstream".
-	headRemote, _ := ctx.ResolvedRemotes.RemoteForRepo(pushableRefs.HeadRepo())
-	if headRemote == nil {
-		cfg, err := opts.Config()
-		if err != nil {
-			return err
-		}
-
-		remotes, err := opts.Remotes()
-		if err != nil {
-			return err
-		}
-
-		cloneProtocol := cfg.GitProtocol(pushableRefs.HeadRepo().RepoHost()).Value
-		headRepoURL := ghrepo.FormatRemoteURL(pushableRefs.HeadRepo(), cloneProtocol)
-		gitClient := ctx.GitClient
-		origin, _ := remotes.FindByName("origin")
-		upstreamName := "upstream"
-		upstream, _ := remotes.FindByName(upstreamName)
-		remoteName := "origin"
-
-		if origin != nil {
-			remoteName = "fork"
-		}
-
-		if origin != nil && upstream == nil && ghrepo.IsSame(origin, pushableRefs.BaseRepo()) {
-			renameCmd, err := gitClient.Command(context.Background(), "remote", "rename", "origin", upstreamName)
-			if err != nil {
-				return err
-			}
-			if _, err = renameCmd.Output(); err != nil {
-				return fmt.Errorf("error renaming origin remote: %w", err)
-			}
-			remoteName = "origin"
-			fmt.Fprintf(opts.IO.ErrOut, "Changed %s remote to %q\n", ghrepo.FullName(pushableRefs.BaseRepo()), upstreamName)
-		}
-
-		gitRemote, err := gitClient.AddRemote(context.Background(), remoteName, headRepoURL, []string{})
-		if err != nil {
-			return fmt.Errorf("error adding remote: %w", err)
-		}
-
-		fmt.Fprintf(opts.IO.ErrOut, "Added %s as remote %q\n", ghrepo.FullName(pushableRefs.HeadRepo()), remoteName)
-
-		// Only mark `upstream` remote as default if `gh pr create` created the remote.
-		if requiresFork {
-			err := gitClient.SetRemoteResolution(context.Background(), upstreamName, "base")
-			if err != nil {
-				return fmt.Errorf("error setting upstream as default: %w", err)
-			}
-
-			if opts.IO.IsStdoutTTY() {
-				cs := opts.IO.ColorScheme()
-				fmt.Fprintf(opts.IO.ErrOut, "%s Repository %s set as the default repository. To learn more about the default repository, run: gh repo set-default --help\n", cs.WarningIcon(), cs.Bold(ghrepo.FullName(pushableRefs.HeadRepo())))
-			}
-		}
-
-		headRemote = &ghContext.Remote{
-			Remote: gitRemote,
-			Repo:   pushableRefs.HeadRepo(),
-		}
-	}
-
-	// automatically push the branch if it hasn't been pushed anywhere yet
-	pushBranch := func() error {
-		w := NewRegexpWriter(opts.IO.ErrOut, gitPushRegexp, "")
-		defer w.Flush()
-		ref := fmt.Sprintf("HEAD:refs/heads/%s", ctx.PRRefs.UnqualifiedHeadRef())
-		bo := backoff.NewConstantBackOff(2 * time.Second)
-		root := context.Background()
-		return backoff.Retry(func() error {
-			if err := ctx.GitClient.Push(root, headRemote.Name, ref, git.WithStderr(w)); err != nil {
-				// Only retry if we have forked the repo else the push should succeed the first time.
-				if requiresFork {
-					fmt.Fprintf(opts.IO.ErrOut, "waiting 2 seconds before retrying...\n")
-					return err
-				}
-				return backoff.Permanent(err)
-			}
-			return nil
-		}, backoff.WithContext(backoff.WithMaxRetries(bo, 3), root))
-	}
-
-	return pushBranch()
+	fmt.Fprintln(opts.IO.ErrOut, "aborted: this build does not support pushing or adding git remotes; push the current branch with git and use --head to specify the remote branch")
+	return cmdutil.SilentError
 }
 
 func generateCompareURL(ctx CreateContext, state shared.IssueMetadataState, projectsV1Support gh.ProjectsV1Support) (string, error) {
