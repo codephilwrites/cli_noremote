@@ -1731,56 +1731,11 @@ func TestClientPull(t *testing.T) {
 }
 
 func TestClientPush(t *testing.T) {
-	tests := []struct {
-		name         string
-		mods         []CommandModifier
-		commands     mockedCommands
-		wantErrorMsg string
-	}{
-		{
-			name: "push",
-			commands: map[args]commandResult{
-				`path/to/git -c credential.helper= -c credential.helper=!"gh" auth git-credential push --set-upstream origin trunk`: {
-					ExitStatus: 0,
-				},
-			},
-		},
-		{
-			name: "accepts command modifiers",
-			mods: []CommandModifier{WithRepoDir("/path/to/repo")},
-			commands: map[args]commandResult{
-				`path/to/git -C /path/to/repo -c credential.helper= -c credential.helper=!"gh" auth git-credential push --set-upstream origin trunk`: {
-					ExitStatus: 0,
-				},
-			},
-		},
-		{
-			name: "git error on push",
-			commands: map[args]commandResult{
-				`path/to/git -c credential.helper= -c credential.helper=!"gh" auth git-credential push --set-upstream origin trunk`: {
-					ExitStatus: 1,
-					Stderr:     "push error message",
-				},
-			},
-			wantErrorMsg: "failed to run git: push error message",
-		},
+	client := Client{
+		GitPath: "path/to/git",
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmdCtx := createMockedCommandContext(t, tt.commands)
-			client := Client{
-				GitPath:        "path/to/git",
-				commandContext: cmdCtx,
-			}
-			err := client.Push(context.Background(), "origin", "trunk", tt.mods...)
-			if tt.wantErrorMsg == "" {
-				require.NoError(t, err)
-			} else {
-				require.EqualError(t, err, tt.wantErrorMsg)
-			}
-		})
-	}
+	err := client.Push(context.Background(), "origin", "trunk")
+	require.ErrorIs(t, err, ErrPushDisabled)
 }
 
 func TestClientClone(t *testing.T) {
@@ -1901,48 +1856,12 @@ func TestParseCloneArgs(t *testing.T) {
 }
 
 func TestClientAddRemote(t *testing.T) {
-	tests := []struct {
-		title         string
-		name          string
-		url           string
-		branches      []string
-		dir           string
-		cmdExitStatus int
-		cmdStdout     string
-		cmdStderr     string
-		wantCmdArgs   string
-		wantErrorMsg  string
-	}{
-		{
-			title:       "fetch all",
-			name:        "test",
-			url:         "URL",
-			dir:         "DIRECTORY",
-			branches:    []string{},
-			wantCmdArgs: `path/to/git -C DIRECTORY remote add test URL`,
-		},
-		{
-			title:       "fetch specific branches only",
-			name:        "test",
-			url:         "URL",
-			dir:         "DIRECTORY",
-			branches:    []string{"trunk", "dev"},
-			wantCmdArgs: `path/to/git -C DIRECTORY remote add -t trunk -t dev test URL`,
-		},
+	client := Client{
+		GitPath: "path/to/git",
+		RepoDir: "DIRECTORY",
 	}
-	for _, tt := range tests {
-		t.Run(tt.title, func(t *testing.T) {
-			cmd, cmdCtx := createCommandContext(t, tt.cmdExitStatus, tt.cmdStdout, tt.cmdStderr)
-			client := Client{
-				GitPath:        "path/to/git",
-				RepoDir:        tt.dir,
-				commandContext: cmdCtx,
-			}
-			_, err := client.AddRemote(context.Background(), tt.name, tt.url, tt.branches)
-			assert.Equal(t, tt.wantCmdArgs, strings.Join(cmd.Args[3:], " "))
-			assert.NoError(t, err)
-		})
-	}
+	_, err := client.AddRemote(context.Background(), "test", "URL", []string{"trunk"})
+	assert.ErrorIs(t, err, ErrRemoteAddDisabled)
 }
 
 func initRepo(t *testing.T, dir string) {

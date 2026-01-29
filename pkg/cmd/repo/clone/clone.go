@@ -2,6 +2,7 @@ package clone
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -199,6 +200,11 @@ func cloneRun(opts *CloneOptions) error {
 		gc.RepoDir = cloneDir
 
 		if _, err := gc.AddRemote(ctx, upstreamName, upstreamURL, []string{canonicalRepo.Parent.DefaultBranchRef.Name}); err != nil {
+			if errors.Is(err, git.ErrRemoteAddDisabled) {
+				cs := opts.IO.ColorScheme()
+				fmt.Fprintf(opts.IO.ErrOut, "%s Skipping adding upstream remote; git remote add is disabled in this build.\n", cs.WarningIcon())
+				return nil
+			}
 			return err
 		}
 

@@ -704,7 +704,6 @@ func Test_createRun(t *testing.T) {
 				cs.Register("git rev-parse --symbolic-full-name feature@{push}", 0, "refs/remotes/origin/feature")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
 				cs.Register("git show-ref --verify -- HEAD refs/remotes/origin/feature", 1, "")
-				cs.Register(`git push --set-upstream origin HEAD:refs/heads/feature`, 0, "")
 			},
 			promptStubs: func(pm *prompter.PrompterMock) {
 				pm.SelectFunc = func(p, _ string, opts []string) (int, error) {
@@ -715,8 +714,7 @@ func Test_createRun(t *testing.T) {
 					}
 				}
 			},
-			expectedOut:    "https://github.com/OWNER/REPO/pull/12\n",
-			expectedErrOut: "\nCreating pull request for feature into master in OWNER/REPO\n\n",
+			wantErr: cmdutil.SilentError.Error(),
 		},
 		{
 			name: "skip pushing to branch on prompt",
@@ -761,8 +759,7 @@ func Test_createRun(t *testing.T) {
 					}
 				}
 			},
-			expectedOut:    "https://github.com/OWNER/REPO/pull/12\n",
-			expectedErrOut: "\nCreating pull request for feature into master in OWNER/REPO\n\n",
+			wantErr: cmdutil.SilentError.Error(),
 		},
 		{
 			name: "project v2",
@@ -815,7 +812,6 @@ func Test_createRun(t *testing.T) {
 				cs.Register("git rev-parse --symbolic-full-name feature@{push}", 0, "refs/remotes/origin/feature")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
-				cs.Register(`git push --set-upstream origin HEAD:refs/heads/feature`, 0, "")
 			},
 			promptStubs: func(pm *prompter.PrompterMock) {
 				pm.SelectFunc = func(p, _ string, opts []string) (int, error) {
@@ -826,8 +822,7 @@ func Test_createRun(t *testing.T) {
 					}
 				}
 			},
-			expectedOut:    "https://github.com/OWNER/REPO/pull/12\n",
-			expectedErrOut: "\nCreating pull request for feature into master in OWNER/REPO\n\n",
+			wantErr: cmdutil.SilentError.Error(),
 		},
 		{
 			name: "no maintainer modify",
@@ -863,7 +858,6 @@ func Test_createRun(t *testing.T) {
 				cs.Register("git rev-parse --symbolic-full-name feature@{push}", 0, "refs/remotes/origin/feature")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
-				cs.Register(`git push --set-upstream origin HEAD:refs/heads/feature`, 0, "")
 			},
 			promptStubs: func(pm *prompter.PrompterMock) {
 				pm.SelectFunc = func(p, _ string, opts []string) (int, error) {
@@ -874,8 +868,7 @@ func Test_createRun(t *testing.T) {
 					}
 				}
 			},
-			expectedOut:    "https://github.com/OWNER/REPO/pull/12\n",
-			expectedErrOut: "\nCreating pull request for feature into master in OWNER/REPO\n\n",
+			wantErr: cmdutil.SilentError.Error(),
 		},
 		{
 			name: "create fork",
@@ -915,10 +908,6 @@ func Test_createRun(t *testing.T) {
 				cs.Register("git config remote.pushDefault", 1, "")
 				cs.Register("git config push.default", 1, "")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
-				cs.Register("git remote rename origin upstream", 0, "")
-				cs.Register(`git remote add origin https://github.com/monalisa/REPO.git`, 0, "")
-				cs.Register(`git push --set-upstream origin HEAD:refs/heads/feature`, 0, "")
-				cs.Register(`git config --add remote.upstream.gh-resolved base`, 0, "")
 			},
 			promptStubs: func(pm *prompter.PrompterMock) {
 				pm.SelectFunc = func(p, _ string, opts []string) (int, error) {
@@ -929,8 +918,7 @@ func Test_createRun(t *testing.T) {
 					}
 				}
 			},
-			expectedOut:    "https://github.com/OWNER/REPO/pull/12\n",
-			expectedErrOut: "\nCreating pull request for monalisa:feature into master in OWNER/REPO\n\nChanged OWNER/REPO remote to \"upstream\"\nAdded monalisa/REPO as remote \"origin\"\n! Repository monalisa/REPO set as the default repository. To learn more about the default repository, run: gh repo set-default --help\n",
+			wantErr: cmdutil.SilentError.Error(),
 		},
 		{
 			name: "pushed to non base repo",
@@ -1218,7 +1206,6 @@ func Test_createRun(t *testing.T) {
 				cs.Register("git rev-parse --symbolic-full-name feature@{push}", 0, "refs/remotes/origin/feature")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
-				cs.Register(`git push --set-upstream origin HEAD:refs/heads/feature`, 0, "")
 			},
 			promptStubs: func(pm *prompter.PrompterMock) {
 				pm.SelectFunc = func(p, _ string, opts []string) (int, error) {
@@ -1229,8 +1216,7 @@ func Test_createRun(t *testing.T) {
 					}
 				}
 			},
-			expectedErrOut: "Opening https://github.com/OWNER/REPO/compare/master...feature in your browser.\n",
-			expectedBrowse: "https://github.com/OWNER/REPO/compare/master...feature?body=&expand=1",
+			wantErr: cmdutil.SilentError.Error(),
 		},
 		{
 			name: "web project",
@@ -1252,7 +1238,6 @@ func Test_createRun(t *testing.T) {
 				cs.Register("git rev-parse --symbolic-full-name feature@{push}", 0, "refs/remotes/origin/feature")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
 				cs.Register(`git show-ref --verify -- HEAD refs/remotes/origin/feature`, 1, "")
-				cs.Register(`git push --set-upstream origin HEAD:refs/heads/feature`, 0, "")
 			},
 			promptStubs: func(pm *prompter.PrompterMock) {
 				pm.SelectFunc = func(p, _ string, opts []string) (int, error) {
@@ -1263,8 +1248,7 @@ func Test_createRun(t *testing.T) {
 					}
 				}
 			},
-			expectedErrOut: "Opening https://github.com/OWNER/REPO/compare/master...feature in your browser.\n",
-			expectedBrowse: "https://github.com/OWNER/REPO/compare/master...feature?body=&expand=1&projects=ORG%2F1",
+			wantErr: cmdutil.SilentError.Error(),
 		},
 		{
 			name: "draft",
@@ -2171,7 +2155,7 @@ func TestNoRepoCanBeDetermined(t *testing.T) {
 
 	// Then create fails
 	require.Equal(t, cmdutil.SilentError, err)
-	assert.Equal(t, "aborted: you must first push the current branch to a remote, or use the --head flag\n", stderr.String())
+	assert.Equal(t, "aborted: this build does not support pushing or adding git remotes; push the current branch with git and use --head to specify the remote branch\n", stderr.String())
 }
 
 func mustParseQualifiedHeadRef(ref string) shared.QualifiedHeadRef {

@@ -25,6 +25,11 @@ const MergeBaseConfig = "gh-merge-base"
 
 var remoteRE = regexp.MustCompile(`(.+)\s+(.+)\s+\((push|fetch)\)`)
 
+var (
+	ErrRemoteAddDisabled = errors.New("git remote add is disabled in this build")
+	ErrPushDisabled      = errors.New("git push is disabled in this build")
+)
+
 // This regexp exists to match lines of the following form:
 // 6a6872b918c601a0e730710ad8473938a7516d30\u0000title 1\u0000Body 1\u0000\n
 // 7a6872b918c601a0e730710ad8473938a7516d31\u0000title 2\u0000Body 2\u0000
@@ -740,36 +745,7 @@ func (c *Client) SetRemoteBranches(ctx context.Context, remote string, refspec s
 }
 
 func (c *Client) AddRemote(ctx context.Context, name, urlStr string, trackingBranches []string) (*Remote, error) {
-	args := []string{"remote", "add"}
-	for _, branch := range trackingBranches {
-		args = append(args, "-t", branch)
-	}
-	args = append(args, name, urlStr)
-	cmd, err := c.Command(ctx, args...)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := cmd.Output(); err != nil {
-		return nil, err
-	}
-	var urlParsed *url.URL
-	if strings.HasPrefix(urlStr, "https") {
-		urlParsed, err = url.Parse(urlStr)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		urlParsed, err = ParseURL(urlStr)
-		if err != nil {
-			return nil, err
-		}
-	}
-	remote := &Remote{
-		Name:     name,
-		FetchURL: urlParsed,
-		PushURL:  urlParsed,
-	}
-	return remote, nil
+	return nil, ErrRemoteAddDisabled
 }
 
 // Below are commands that make network calls and need authentication credentials supplied from gh.
@@ -805,15 +781,7 @@ func (c *Client) Pull(ctx context.Context, remote, branch string, mods ...Comman
 }
 
 func (c *Client) Push(ctx context.Context, remote string, ref string, mods ...CommandModifier) error {
-	args := []string{"push", "--set-upstream", remote, ref}
-	cmd, err := c.AuthenticatedCommand(ctx, AllMatchingCredentialsPattern, args...)
-	if err != nil {
-		return err
-	}
-	for _, mod := range mods {
-		mod(cmd)
-	}
-	return cmd.Run()
+	return ErrPushDisabled
 }
 
 func (c *Client) Clone(ctx context.Context, cloneURL string, args []string, mods ...CommandModifier) (string, error) {

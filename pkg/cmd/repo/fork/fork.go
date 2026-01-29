@@ -321,6 +321,10 @@ func forkRun(opts *ForkOptions) error {
 
 			_, err = gitClient.AddRemote(ctx, remoteName, forkedRepoCloneURL, []string{})
 			if err != nil {
+				if errors.Is(err, git.ErrRemoteAddDisabled) {
+					fmt.Fprintf(stderr, "%s Skipping adding remote; git remote add is disabled in this build.\n", cs.WarningIcon())
+					return nil
+				}
 				return fmt.Errorf("failed to add remote: %w", err)
 			}
 
@@ -366,6 +370,13 @@ func forkRun(opts *ForkOptions) error {
 			upstreamRemote := "upstream"
 
 			if _, err := gc.AddRemote(ctx, upstreamRemote, upstreamURL, []string{}); err != nil {
+				if errors.Is(err, git.ErrRemoteAddDisabled) {
+					if connectedToTerminal {
+						fmt.Fprintf(stderr, "%s Cloned fork\n", cs.SuccessIcon())
+					}
+					fmt.Fprintf(stderr, "%s Skipping adding upstream remote; git remote add is disabled in this build.\n", cs.WarningIcon())
+					return nil
+				}
 				return err
 			}
 

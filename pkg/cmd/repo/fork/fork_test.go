@@ -237,11 +237,8 @@ func TestRepoFork(t *testing.T) {
 			cfgStubs: func(_ *testing.T, c gh.Config) {
 				c.Set("", "git_protocol", "https")
 			},
-			httpStubs: forkPost,
-			execStubs: func(cs *run.CommandStubber) {
-				cs.Register(`git remote add fork https://github\.com/someone/REPO\.git`, 0, "")
-			},
-			wantErrOut: "✓ Created fork someone/REPO\n✓ Added remote fork\n",
+			httpStubs:  forkPost,
+			wantErrOut: "✓ Created fork someone/REPO\n! Skipping adding remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "implicit match, no configured protocol",
@@ -258,11 +255,8 @@ func TestRepoFork(t *testing.T) {
 					Repo: ghrepo.New("OWNER", "REPO"),
 				},
 			},
-			httpStubs: forkPost,
-			execStubs: func(cs *run.CommandStubber) {
-				cs.Register(`git remote add fork git@github\.com:someone/REPO\.git`, 0, "")
-			},
-			wantErrOut: "✓ Created fork someone/REPO\n✓ Added remote fork\n",
+			httpStubs:  forkPost,
+			wantErrOut: "✓ Created fork someone/REPO\n! Skipping adding remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "implicit with negative interactive choices",
@@ -291,14 +285,13 @@ func TestRepoFork(t *testing.T) {
 			httpStubs: forkPost,
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register("git remote rename origin upstream", 0, "")
-				cs.Register(`git remote add origin https://github.com/someone/REPO.git`, 0, "")
 			},
 			promptStubs: func(pm *prompter.MockPrompter) {
 				pm.RegisterConfirm("Would you like to add a remote for the fork?", func(_ string, _ bool) (bool, error) {
 					return true, nil
 				})
 			},
-			wantErrOut: "✓ Created fork someone/REPO\n✓ Renamed remote origin to upstream\n✓ Added remote origin\n",
+			wantErrOut: "✓ Created fork someone/REPO\n✓ Renamed remote origin to upstream\n! Skipping adding remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "implicit tty reuse existing remote",
@@ -368,9 +361,8 @@ func TestRepoFork(t *testing.T) {
 			httpStubs: forkPost,
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register("git remote rename origin upstream", 0, "")
-				cs.Register(`git remote add origin https://github.com/someone/REPO.git`, 0, "")
 			},
-			wantErrOut: "✓ Created fork someone/REPO\n✓ Renamed remote origin to upstream\n✓ Added remote origin\n",
+			wantErrOut: "✓ Created fork someone/REPO\n✓ Renamed remote origin to upstream\n! Skipping adding remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "implicit nontty reuse existing remote",
@@ -423,9 +415,9 @@ func TestRepoFork(t *testing.T) {
 			httpStubs: forkPost,
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register("git remote rename origin upstream", 0, "")
-				cs.Register(`git remote add origin https://github.com/someone/REPO.git`, 0, "")
 			},
-			wantOut: "https://github.com/someone/REPO\n",
+			wantOut:    "https://github.com/someone/REPO\n",
+			wantErrOut: "! Skipping adding remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name:      "implicit nontty no args",
@@ -444,11 +436,8 @@ func TestRepoFork(t *testing.T) {
 			httpStubs: forkPost,
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git clone --depth 1 https://github.com/someone/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantErrOut: "✓ Created fork someone/REPO\n✓ Cloned fork\n! Repository OWNER/REPO set as the default repository. To learn more about the default repository, run: gh repo set-default --help\n",
+			wantErrOut: "✓ Created fork someone/REPO\n✓ Cloned fork\n! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "repo arg fork to org",
@@ -476,11 +465,8 @@ func TestRepoFork(t *testing.T) {
 			},
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git clone https://github.com/gamehendge/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantErrOut: "✓ Created fork gamehendge/REPO\n✓ Cloned fork\n! Repository OWNER/REPO set as the default repository. To learn more about the default repository, run: gh repo set-default --help\n",
+			wantErrOut: "✓ Created fork gamehendge/REPO\n✓ Cloned fork\n! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "repo arg url arg",
@@ -492,11 +478,8 @@ func TestRepoFork(t *testing.T) {
 			httpStubs: forkPost,
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantErrOut: "✓ Created fork someone/REPO\n✓ Cloned fork\n! Repository OWNER/REPO set as the default repository. To learn more about the default repository, run: gh repo set-default --help\n",
+			wantErrOut: "✓ Created fork someone/REPO\n✓ Cloned fork\n! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "repo arg interactive no clone",
@@ -528,11 +511,8 @@ func TestRepoFork(t *testing.T) {
 			},
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantErrOut: "✓ Created fork someone/REPO\n✓ Cloned fork\n! Repository OWNER/REPO set as the default repository. To learn more about the default repository, run: gh repo set-default --help\n",
+			wantErrOut: "✓ Created fork someone/REPO\n✓ Cloned fork\n! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "repo arg interactive already forked",
@@ -552,11 +532,8 @@ func TestRepoFork(t *testing.T) {
 			},
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantErrOut: "! someone/REPO already exists\n✓ Cloned fork\n! Repository OWNER/REPO set as the default repository. To learn more about the default repository, run: gh repo set-default --help\n",
+			wantErrOut: "! someone/REPO already exists\n✓ Cloned fork\n! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "repo arg nontty no flags",
@@ -589,11 +566,8 @@ func TestRepoFork(t *testing.T) {
 			httpStubs: forkPost,
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantErrOut: "someone/REPO already exists\n",
+			wantErrOut: "someone/REPO already exists\n! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "repo arg nontty clone arg",
@@ -604,11 +578,9 @@ func TestRepoFork(t *testing.T) {
 			httpStubs: forkPost,
 			execStubs: func(cs *run.CommandStubber) {
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantOut: "https://github.com/someone/REPO\n",
+			wantOut:    "https://github.com/someone/REPO\n",
+			wantErrOut: "! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "non tty repo arg with fork-name",
@@ -696,11 +668,9 @@ func TestRepoFork(t *testing.T) {
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 128, "")
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 128, "")
 				cs.Register(`git clone https://github.com/someone/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO remote add upstream https://github\.com/OWNER/REPO\.git`, 0, "")
-				cs.Register(`git -C REPO fetch upstream`, 0, "")
-				cs.Register(`git -C REPO config --add remote.upstream.gh-resolved base`, 0, "")
 			},
-			wantOut: "https://github.com/someone/REPO\n",
+			wantOut:    "https://github.com/someone/REPO\n",
+			wantErrOut: "! Skipping adding upstream remote; git remote add is disabled in this build.\n",
 		},
 		{
 			name: "does not retry clone if error occurs and exit code is not 128",
